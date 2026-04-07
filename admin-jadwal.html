@@ -1,5 +1,35 @@
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Admin Jadwal BAP</title>
+
+<style>
+body{margin:0;font-family:Arial;background:#f4f6f8}
+header{background:#0c3b5f;color:#fff;padding:30px;text-align:center}
+.container{max-width:1100px;margin:40px auto;background:#fff;padding:40px;border-radius:12px}
+.month{text-align:center;font-size:26px;color:#0c3b5f;margin:30px 0}
+.weekdays,.calendar{display:grid;grid-template-columns:repeat(7,1fr);gap:15px}
+.weekdays div{text-align:center;font-weight:bold}
+.day{padding:22px;text-align:center;border-radius:10px;font-size:18px;cursor:pointer}
+.available{background:#d9f2dc;color:#155724}
+.full{background:#f8d7da;color:#721c24}
+.holiday{background:#eee;color:#999;cursor:not-allowed}
+</style>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+</head>
+
+<body>
+
+<header>
+<h1>Admin Jadwal BAP</h1>
+</header>
+
+<div class="container" id="calendar"></div>
 
 <script>
 const firebaseConfig = {
@@ -24,51 +54,71 @@ const months = [
 
 const calendar = document.getElementById("calendar");
 
-// 🔥 REALTIME LOAD
-db.ref("jadwalStatus").on("value", snapshot => {
-  const status = snapshot.val() || {};
-  calendar.innerHTML = "";
+function renderCalendar(status){
+ calendar.innerHTML = "";
 
-  months.forEach(m=>{
-    calendar.innerHTML += `
-    <div class="month">${m.name}</div>
-    <div class="weekdays">
-      <div>Min</div><div>Sen</div><div>Sel</div>
-      <div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
-    </div>
-    <div class="calendar"></div>`;
+ months.forEach(m => {
+  calendar.innerHTML += `
+  <div class="month">${m.name}</div>
+  <div class="weekdays">
+   <div>Min</div><div>Sen</div><div>Sel</div>
+   <div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div>
+  </div>
+  <div class="calendar"></div>`;
 
-    let grid = calendar.lastElementChild;
+  let grid = calendar.lastElementChild;
 
-    for(let i=0;i<m.start;i++) grid.innerHTML += "<div></div>";
+  for(let i = 0; i < m.start; i++){
+    grid.innerHTML += "<div></div>";
+  }
 
-    for(let d=1; d<=m.days; d++){
-      let key = m.name + "-" + d;
-      let dow = (m.start + d - 1) % 7;
+  for(let d = 1; d <= m.days; d++){
+    let key = m.name + "-" + d;
+    let dow = (m.start + d - 1) % 7;
 
-      let cls = "available";
-      if(dow===0 || dow===6) cls="holiday";
-      if(status[key]==="full") cls="full";
+    let cls = "available";
 
-      grid.innerHTML += `
-      <div class="day ${cls}" data-key="${key}">
-        ${d}
-      </div>`;
+    if(dow === 0 || dow === 6){
+      cls = "holiday";
     }
-  });
 
-  document.querySelectorAll(".day").forEach(day=>{
-    day.onclick = ()=>{
-      if(day.classList.contains("holiday")) return;
+    if(status[key] === "full"){
+      cls = "full";
+    }
 
-      let key = day.dataset.key;
+    grid.innerHTML += `
+    <div class="day ${cls}" data-key="${key}">
+      ${d}
+    </div>`;
+  }
+ });
 
-      if(day.classList.contains("available")){
-        db.ref("jadwalStatus/" + key).set("full");
-      } else {
-        db.ref("jadwalStatus/" + key).remove();
-      }
-    };
-  });
+ // klik admin → ubah status
+ document.querySelectorAll(".day").forEach(day => {
+   if(day.classList.contains("holiday")) return;
+
+   day.onclick = function(){
+     const key = this.dataset.key;
+
+     db.ref("jadwal/" + key).once("value").then(snap=>{
+       const current = snap.val();
+
+       if(current === "full"){
+         db.ref("jadwal/" + key).remove();
+       }else{
+         db.ref("jadwal/" + key).set("full");
+       }
+     });
+   };
+ });
+}
+
+// realtime update
+db.ref("jadwal").on("value", snap => {
+ const data = snap.val() || {};
+ renderCalendar(data);
 });
 </script>
+
+</body>
+</html>
